@@ -40,7 +40,7 @@ local ARCHIVE_GIT="$EOS_ROOT/archive/.git"
 PKGNAMES=(                                        # Alphabetically ordered.
     akm
     bash-app-translate
-    calamares
+#    calamares
     ckbcomp
     downgrade
     dracut                                  # added 15.8.2025 (version 108_eos-1)
@@ -120,9 +120,7 @@ PKGNAMES+=("${_PKGNAMES_FROM_AUR[@]}")
 # Note: include the definition in quotes because of the pipe character '|'.
 #
 PKGNAMES_WAIT=(
-    calamares
-
-    endeavouros-branding
+    endeavouros-branding    # postpone until the next major ISO release
 
     # 'ckbcomp|1.233-1'     # in comparison to 1.228-1, this version has no changes to the 'ckbcomp' app
 
@@ -292,7 +290,14 @@ _aur_show_version() {
 }
 
 
-
+_eos-settings-sway_hook() {
+    local required=(eos-sway-tools)
+    if ! pacman -Q "${required[@]}" &>/dev/null ; then
+        eos-color warning 2
+        echo -n "==> Package '${required[0]}' is required for building, please install. " >&2
+        eos-color reset 2
+    fi
+}
 
 
 # Common helper functions.
@@ -387,7 +392,7 @@ declare -A ASSET_PACKAGE_HOOKS=(
     assets_mirrors         _assets_download_break                            # special hook
     downgrade              _downgrade_hook_check_latest
     dracut                 _dracut_hook                                      # Inform if the Arch version if not older than the EndeavourOS version
-    yad                    _yad_hook
+    eos-settings-sway      _eos-settings-sway_hook
 
     # bashdb                 _bashdb_hook                                    # no more needed
     # budgie-control-center  _budgie-control-center_hook
@@ -398,5 +403,6 @@ declare -A ASSET_PACKAGE_HOOKS=(
     # paper-icon-theme-git   _paper-icon-theme-git_hook
     # paru                   _paru_hook
     # rate-mirrors           _rate-mirrors_hook
+    # yad                    _yad_hook
     # yay                    _yay_hook
 )
