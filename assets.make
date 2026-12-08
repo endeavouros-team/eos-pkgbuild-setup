@@ -8,6 +8,37 @@
 Color2() { eos-color "$1" 2; }        # Color to stderr
 Color1() { eos-color "$1"; }          # Color to stdout
 
+colorecho() {
+    # To be used also in assets.conf files.
+    # Requires: "source /etc/eos-color.conf".
+
+    local color=""   # index to the COLORS array; e.g. "warning" or "info"
+    local msg=""     # message
+    local opts=()    # optional, e.g. "-n"
+
+    while [ "$1" ] ; do
+        case "$1" in
+            -*)
+                opts+=("$1")    # collect all options (before the mesasge!)
+                ;;
+            *)
+                if [ "$color" ] ; then
+                    msg="$1"
+                    shift
+                    break       # ignore the tail!
+                else
+                    color="$1"
+                fi
+                ;;
+        esac
+        shift
+    done
+    [ "$color" ] || return 1
+    [ "$msg" ]   || return 1
+
+    echo "${opts[@]}" "${COLORS[$color]}${msg}${COLORS[reset]}"
+}
+
 echoreturn() { echo "$@" ; }          # for "return" values!
 echo2()      { echo   "$@" >&2 ; }    # output to stderr
 printf2()    {
@@ -499,7 +530,7 @@ AurSource() {
     [ "$_refvar" != aur ] && return
     local url=https://aur.archlinux.org/packages
 
-    /bin/curl --fail -Lsm 5 $url >/dev/null && _refvar=aur || _refvar=repo
+    /bin/curl --fail -Lsm 5 $url >/dev/null && _refvar=aur || _refvar=repo   # use AUR if available, otherwise use repo
 }
 
 FetchAurPkgs() {
@@ -1801,9 +1832,14 @@ Main2() {
                     ;;
             esac
 
+            DebugBreak "before fast update check"
             fastfunc="${ASSET_FAST_UPDATE_CHECKS[$pkgdirname]}"
             if [ "$fastfunc" ] ; then
-                fastmsg="$($fastfunc)"
+                local funcpara=()
+                #case "$fastfunc" in
+                #    _ckbcomp_updatehook) ;;   # funcpara=("yes") ;;    # TODO: replace "yes" with "$ckbcomp_update_policy"
+                #esac
+                fastmsg="$($fastfunc "${funcpara[@]}")"
                 ret=$?
                 case "$ret" in
                     0) ;;    # there are changes, so carry on!
@@ -2432,7 +2468,7 @@ DebugBreak_not_used() {
 }
 
 DebugBreak()     { : ; }
-DebugBreakHook() { : ; }
+DebugBreakHook() { DebugBreak ; }
 
 source /etc/eos-color.conf
 

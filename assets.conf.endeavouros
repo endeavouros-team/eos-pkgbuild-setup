@@ -94,7 +94,6 @@ PKGNAMES=(                                        # Alphabetically ordered.
     pahis
     paru
     qemu-arm-aarch64-static-bin
-    rami
     reflector-bash-completion
     reflector-simple
     welcome
@@ -127,7 +126,12 @@ PKGNAMES_WAIT=(
     # filesystem
     # lsb-release
 )
-# PKGNAMES_WAIT+=("${PKGNAMES[@]}")
+
+if true && [ "$(date +%Y%m%d)" -le 20260927 ] ; then
+    PKGNAMES_WAIT+=(
+        "${PKGNAMES[@]}"
+    )
+fi
 
 declare -A PKG_MAKEPKG_OPTIONS=(
     eos-dracut                 "--nodeps"
@@ -346,32 +350,43 @@ GetAurVersion() {
 }
 
 _ckbcomp_updatehook() {
-    local -r pname=ckbcomp
-    if [ ! -x /bin/$pname ] ; then
-        echo2 -n "[error: package $pname is not installed but needed by the fast update] "
+    local updateOnlyIfContentsChanged="$1"
+    [ "$updateOnlyIfContentsChanged" ] || updateOnlyIfContentsChanged=no
+    local -r ckbcomp=ckbcomp
+    local -r progname=assets.conf.endeavouros
+    if [ ! -x /bin/$ckbcomp ] ; then
+        colorecho -n error "[$progname: error: package $ckbcomp is not installed but needed by the fast update] "
         return 2
     fi
+    local Pkgbuild="$PKGBUILD_ROOTDIR"/$ckbcomp/PKGBUILD
+    local Pkgver=$(grep ^pkgver= $Pkgbuild | cut -d'=' -f2)
+    local Pkgrel=$(grep ^pkgrel= $Pkgbuild | cut -d'=' -f2)
 
-    local url_pkgname="https://salsa.debian.org/installer-team/console-setup/raw/master/Keyboard/$pname"
+    local url_pkgname="https://salsa.debian.org/installer-team/console-setup/-/raw/master/Keyboard/$ckbcomp"
     local ret=0               # assume changes exist
     local tmpfile=$(mktemp)
+    chmod go-rwx $tmpfile
 
     if ! curl --fail -Lsm 30 -o$tmpfile "$url_pkgname" ; then
-        echo2 "[error: fast update check failed]"
+        colorecho error "[$progname: error: fast update check failed]"
         ret=3
-    elif diff $tmpfile /bin/$pname >/dev/null ; then
-	local aver=$(GetAurVersion $pname)
-	local Pkgbuild="$PKGBUILD_ROOTDIR"/$pname/PKGBUILD
-        local ver=$(grep ^pkgver= $Pkgbuild | cut -d'=' -f2)
-        ver+="-$(grep ^pkgrel= $Pkgbuild | cut -d'=' -f2)"
-	Color2 info
-        echo -n "info: $aver equals $ver"
-	Color2 reset
-        ret=1
+    elif diff $tmpfile /bin/$ckbcomp >/dev/null ; then
+        # ckbcomp hasn't changed
+        if [ $updateOnlyIfContentsChanged = yes ] ; then
+            ret=1
+        else
+            ret=0
+        fi
+	# local aurver=$(GetAurVersion $ckbcomp)
+        # echo -n "$progname: info: $aurver in AUR equals ${Pkgver}-$Pkgrel"
+    else
+        colorecho -n warning "$progname: $ckbcomp has changed. Please update version info in PKGBUILD, check AUR too."
+        ret=0
     fi
     rm -f $tmpfile
     return $ret
 }
+
 
 # Special hooks. Implemented via package hooks.
 
@@ -382,7 +397,7 @@ _assets_download_break() {
 ASSET_FAST_UPDATE_CHECKS=(
     # hook returns:
     #    0 when update exists
-    #    1 on no update
+    #    1 when no update
     #    2 if cannot make the check (e.g. due to a non-installed package)
     #    3 on error
     ckbcomp                _ckbcomp_updatehook
